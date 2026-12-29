@@ -1,15 +1,79 @@
 """Calibration sur les seules paires officielles de DevTrain, sans inférence."""
 from pathlib import Path
+from contextlib import closing
+import csv
+import hashlib
+import json
+import sqlite3
+import sys
 import numpy as np
 import pandas as pd
+import sklearn
 from sklearn import metrics
 from sklearn.metrics.pairwise import paired_distances
 from scipy.stats import gaussian_kde
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT/'data/reproduction/phase3'
+RAW = ROOT/'data/raw'
+CACHE = ROOT/'data/cache/lfw.sqlite'
+OUT = ROOT/'reports/phase3'
 METHODS = ('euclidean','cosine')
 NAMES = ('Euclidienne','Cosinus')
+
+
+def digest(path):
+    with path.open('rb') as f:
+        return hashlib.file_digest(f,'sha256').hexdigest()
+
+
+def sources():
+    for line in (OUT/'sources.sha256').read_text().splitlines():
+        expected, path = line.split('  ',1)
+        assert digest(ROOT/path) == expected, path
+
+
+def train():
+    """Liste positive de chemins, puis requêtes SQLite par clé primaire."""
+    assert Path(sys.prefix) == ROOT/'.venv311'
+    sources()
+    catalog = pd.read_csv(RAW/'peopleDevTrain.csv').set_index('name',verify_integrity=True).images
+    def path(n,i):
+        assert 1 <= int(i) <= catalog[n]
+        return f'{n}/{n}_{int(i):04d}.jpg'
+    rows = []
+    for label, stem in [(1,'match'), (0,'mismatch')]:
+        with (RAW/f'{stem}pairsDevTrain.csv').open(newline='') as f:
+            reader = csv.reader(f)
+            next(reader)
+            for row in reader:
+                a,i,b,j = (*row[:2], row[0],row[2]) if label else row
+                assert (a == b) == bool(label)
+                rows.append((label,path(a,i),path(b,j)))
+    pairs = pd.DataFrame(rows,columns=['positive','a','b'])
+    assert len({tuple(sorted((x,y))) for _,x,y in rows if x!=y}) == len(rows)
+    keys = sorted(set(pairs.a) | set(pairs.b))
+    previous = json.loads((ROOT/'reports/phase2/bilan.json').read_text())
+    vectors, statuses = {}, {}
+    with closing(sqlite3.connect(CACHE.as_uri()+'?mode=ro',uri=True)) as db:
+        assert db.execute('PRAGMA integrity_check').fetchall() == [('ok',)]
+        config = json.loads(db.execute('SELECT manifest FROM config').fetchone()[0])
+        assert all(previous[k]==v for k,v in config.items())
+        for k in keys:
+            status, blob = db.execute('SELECT status,embedding FROM portraits WHERE image=?',(k,)).fetchone()
+            statuses[k] = status
+            if status == 'ok':
+                v = np.frombuffer(blob,dtype='<f4').astype(np.float64)
+                assert v.shape==(128,) and np.isfinite(v).all() and np.linalg.norm(v)>0
+                vectors[k] = v
+            else:
+                assert blob is None and status in ('multiple','absent','illisible')
+    for side in ['a','b']:
+        pairs['statut_'+side] = pairs[side].map(statuses)
+    pairs['incluse'] = (pairs.statut_a=='ok') & (pairs.statut_b=='ok')
+    counts = pairs.groupby('positive').incluse.agg(initiales='size',retenues='sum')
+    counts['exclues'] = counts.initiales-counts.retenues
+    counts['exclusion_pct'] = 100*counts.exclues/counts.initiales
+    return pairs, counts, vectors, config
 
 
 def distances(pairs,vectors):
@@ -110,3 +174,40 @@ def calibrate(ok):
     return curves,picks,details,winner
 
 
+def export(pairs, counts, config, ok, errors, stat, overlap, curves, picks, details, winner):
+    """Écrire les tables et empêcher tout remplacement silencieux du seuil."""
+    OUT.mkdir(exist_ok=True)
+    row = picks.loc[(winner,'BA')].to_dict()
+    for k in ('tp','tn','fp','fn'):
+        row[k] = int(row[k])
+    frozen = dict(
+        protocol='LFW Deep Funneled / View 1 / DevTrain',stage='calibration',
+        method=winner,threshold=row.pop('seuil'),decision='same_identity iff distance <= threshold',
+        selection='max balanced_accuracy; min FAR; min threshold within method; euclidean first if methods still tied',
+        candidates='midpoints between consecutive unique distances plus reject-all and accept-all',
+        positive_label=1,initial_pairs=len(pairs),used_pairs=len(ok),excluded_pairs=len(pairs)-len(ok),
+        positive_pairs=int(ok.positive.sum()),negative_pairs=int((ok.positive==0).sum()),
+        calibration_metrics=dict(row,auc=float(details.loc[winner,'auc'])),
+        preprocessing=dict(read='OpenCV BGR to RGB',detector='dlib frontal HOG',upsample=[0,1],
+            retry='only if zero detections',required_faces=1,landmarks=5,alignment='dlib.get_face_chip',
+            size=[150,150],padding=0.25,jitters=0,device='CPU',embedding_dim=128,storage='float32',
+            calculation='float64',normalization='cosine uses both L2 norms; euclidean uses raw vectors'),
+        models_sha256=config['models'],extractor_sha256=config['source'],cache_sha256=digest(CACHE),
+        versions={**{k:config[k] for k in ('python','dlib','opencv','numpy')},'sklearn':sklearn.__version__},
+        locked_for_phase4=True)
+    path = OUT/'seuil_fixe.json'
+    if path.exists() and json.loads(path.read_text()) != frozen:
+        raise ValueError('Configuration gelée différente. Aucun remplacement automatique.')
+    sources()
+    if not path.exists():
+        with path.open('x') as file:
+            json.dump(frozen,file,indent=2,allow_nan=False)
+            file.write('\n')
+    assert json.loads(path.read_text())==frozen
+    frames = dict(effectifs=counts.reset_index(),paires=pairs.join(ok[list(METHODS)]),
+                  statistiques=stat,chevauchement=overlap,points=picks.reset_index(),
+                  roc_eer=details.rename_axis('methode').reset_index(),
+                  grille=pd.concat(curves,names=['methode','rang']).reset_index())
+    for name,frame in frames.items():
+        frame.to_csv(OUT/(name+'.csv'),index=False)
+    return frozen

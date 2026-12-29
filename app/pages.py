@@ -35,9 +35,9 @@ def navigation():
 
 def home(r):
     with st.container(key='hero'):
-        ui.html(f'''<div class="hero-text"><div class="eyebrow">{ui.icon('scan',19)} Vision Artificielle</div>
+        ui.html(f'''<div class="hero-text"><div class="eyebrow">{ui.icon('scan',19)} Vision par ordinateur</div>
         <h1>Vérification<br>faciale<span>.</span></h1>
-        <p>Comparez deux portraits et explorez chaque étape de la reconnaissance faciale, sur votre ordinateur.</p></div>''')
+        <p>Comparez deux portraits et explorez chaque étape de la reconnaissance faciale, directement sur votre Mac.</p></div>''')
         st.button('Commencer une vérification',type='primary',key='start',icon=':material/arrow_forward:',
                   icon_position='right',on_click=clear,args=(1,))
     ui.heading('Résultats du modèle','Protocole LFW DevTest · 1 000 demandes')
@@ -104,26 +104,19 @@ def verification(r):
             st.button(label,key=f'case{idx}',type='primary' if idx==demo else 'secondary',
                       on_click=clear,args=(1,idx))
     images=None
-    if demo and (not science.disponible() or not all(p.is_file() for p in science.v.MODELS)):
-        st.info("Les six exemples utilisent LFW en local. Suivez 05_Documentation/Dataset.md pour les préparer.")
-        st.button('Importer mes photos',key='personal',on_click=clear)
-        return
     if demo:
         row,images=science.demo(demo)
         ref='même personne' if row['positive']=='1' else 'personnes différentes'
         ui.html(f'<div class="spread"><span class="badge">Démonstration LFW DevTest · Paire nº {demo}</span><span>Vérité terrain — {ref}</span></div>')
     else:
-        ui.html(f'<div class="label-icon">{ui.icon("lock",17)}<span class="small">Photos traitées en mémoire sur cet ordinateur. Réinitialiser ou changer de page efface la sélection. Limite de 16 mégapixels.</span></div>')
+        ui.html(f'<div class="label-icon">{ui.icon("lock",17)}<span class="small">Photos traitées en mémoire sur ce Mac. Réinitialiser ou changer de page efface la sélection. Limite de 16 mégapixels.</span></div>')
     left,right=st.columns(2,gap='medium')
     with left:
         original_a,a=uploader('A',images)
     with right:
         original_b,b=uploader('B',images)
     with st.container(horizontal=True,vertical_alignment='center'):
-        modeles = all(p.is_file() for p in science.v.MODELS)
-        if not modeles:
-            st.info("Les poids dlib sont requis. Voir 05_Documentation/Installation.md.")
-        run=st.button("Vérifier l'identité",key='verify',type='primary',icon=':material/center_focus_strong:',disabled=not modeles or a is None or b is None)
+        run=st.button("Vérifier l'identité",key='verify',type='primary',icon=':material/center_focus_strong:',disabled=a is None or b is None)
         st.button('Réinitialiser',key='reset',icon=':material/restart_alt:',on_click=clear)
         if demo:
             st.button('Importer mes photos',key='personal',on_click=clear)
@@ -196,7 +189,7 @@ def main():
     st.set_page_config(page_title='FaceVerify · EMSI Casablanca',page_icon=str(ui.ASSETS/'logo.svg'),layout='wide',initial_sidebar_state='collapsed')
     ui.style()
     if st.get_option('server.address') not in ('127.0.0.1','localhost','::1'):
-        st.error('Lancez FaceVerify sur localhost avec la commande du guide.')
+        st.error('Lancez FaceVerify sur localhost avec la commande indiquée dans le README.')
         return
     page=navigation()
     try:

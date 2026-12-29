@@ -26,7 +26,7 @@ def canvas(title,subtitle,n=2,height=5.8):
 def save(f,name,note):
     f.text(.045,.038,note,fontsize=10,color=NAVY)
     path = OUT/'figures'/(name+'.png')
-    path.parent.mkdir(exist_ok=True, parents=True)
+    path.parent.mkdir(exist_ok=True)
     f.savefig(path,dpi=300,facecolor='white')
     plt.close(f)
     return path

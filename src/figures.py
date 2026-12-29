@@ -8,7 +8,7 @@ import cv2
 from . import vision as v
 
 INK, TEAL, CORAL, GRAY = '#17304a', '#087d78', '#c14828', '#486176'
-FIG = v.ROOT/'data/reproduction/phase2/figures'
+FIG = v.OUT/'figures'
 
 
 def canvas(title, sub, height=6):

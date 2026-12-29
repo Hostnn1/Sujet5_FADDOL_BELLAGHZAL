@@ -24,7 +24,7 @@ CHARTS = {
 
 def checked(rel):
     path=P4/rel
-    hashes={name:h for h,name in (line.split('  ',1) for line in (P4/'resultats.sha256').read_text(encoding='utf-8').splitlines())}
+    hashes={name:h for h,name in (line.split('  ',1) for line in (P4/'resultats.sha256').read_text().splitlines())}
     if v.digest(path)!=hashes[path.relative_to(v.ROOT).as_posix()]:
         raise RuntimeError("Fichier de résultats modifié")
     return path
@@ -32,7 +32,7 @@ def checked(rel):
 
 def results():
     cfg=vf.locked()
-    r=json.loads(checked('metrics.json').read_text(encoding='utf-8'))
+    r=json.loads(checked('metrics.json').read_text())
     if r['threshold_sha256']!=vf.SHA or cfg['threshold']!=r['threshold'] or r['method']!=cfg['method']:
         raise RuntimeError("Configuration incohérente")
     with checked('benchmark_cpu.csv').open() as f:
@@ -40,44 +40,28 @@ def results():
     return r
 
 
-# Les six paires sont préparées sur le poste destinataire, sans exporter le cache de recherche.
-DEMO = v.ROOT / 'data' / 'demo'
-CACHE = DEMO / 'lfw.sqlite'
-
-
-def disponible():
-    return CACHE.is_file() and (DEMO/'cache.sha256').is_file()
-
-
-def empreinte_cache():
-    return (DEMO/'cache.sha256').read_text(encoding='ascii').strip()
-
-
 def demo(idx):
     if idx not in DEMOS:
-        raise ValueError('Exemple inconnu')
-    with checked('predictions.csv').open(encoding='utf-8') as f:
-        row = next(r for r in csv.DictReader(f) if int(r['id']) == idx)
-    inventaire = json.loads(checked('demo.json').read_bytes())
-    photos = []
-    for side in 'ab':
-        key = f'{idx}{side}.jpg'
-        row[side] = key
-        if v.digest(DEMO/key) != inventaire[key]['sha256']:
+        raise ValueError("Exemple inconnu")
+    with checked('predictions.csv').open() as f:
+        row=next(r for r in csv.DictReader(f) if int(r['id'])==idx)
+    keys=[row['a'],row['b']]
+    with (v.ROOT/'reports/inventaire.csv').open() as f:
+        hashes={r['image']:r['octets'] for r in csv.DictReader(f) if r['image'] in keys}
+    for k in keys:
+        if v.digest(v.BASE/k)!=hashes[k]:
             raise RuntimeError('Portrait modifié')
-        photos.append((DEMO/key).read_bytes())
-    return row, photos
+    return row,[(v.BASE/k).read_bytes() for k in keys]
 
 
 def cached_vectors(row):
-    if v.digest(CACHE) != empreinte_cache():
-        raise RuntimeError('Cache de démonstration modifié')
-    vectors = []
-    with closing(sqlite3.connect(CACHE.as_uri()+'?mode=ro', uri=True)) as db:
-        for side in 'ab':
-            status, blob = db.execute('SELECT status,embedding FROM portraits WHERE image=?',
-                                      (row[side],)).fetchone()
-            if status != row['status_'+side]:
+    if v.digest(v.CACHE)!=vf.locked()['cache_sha256']:
+        raise RuntimeError('Cache modifié')
+    vectors=[]
+    with closing(sqlite3.connect(v.CACHE.as_uri()+'?mode=ro',uri=True)) as db:
+        for side in ('a','b'):
+            status,blob=db.execute('SELECT status,embedding FROM portraits WHERE image=?',(row[side],)).fetchone()
+            if status!=row['status_'+side]:
                 raise RuntimeError('Statut incohérent')
-            vectors.append(np.frombuffer(blob, '<f4') if blob else None)
+            vectors.append(np.frombuffer(blob,'<f4') if blob else None)
     return vectors

@@ -1,18 +1,17 @@
-# Version de référence • Python 3.11 • CPU
-numpy==2.4.6
-pandas==3.1.2
-scipy==1.17.1
-scikit-learn==1.9.1
-matplotlib==3.11.2
-seaborn==0.13.2
-opencv-python==4.14.0.94
-Pillow==13.0.0
-cmake==3.31.10
-dlib==20.0.1
-ipython==9.19.1
-ipykernel==7.4.0
-notebook==7.7.0
-nbformat==5.11.1
-nbconvert==7.18.0
-nbclient==0.11.0
-streamlit==1.69.0
+# Python 3.11
+numpy>=1.26,<3
+pandas>=2.2,<4
+scikit-learn>=1.4,<2
+matplotlib>=3.8,<4
+seaborn>=0.13,<1
+streamlit>=1.35,<2
+notebook>=7,<8
+jupyter>=1,<2
+ipykernel>=6,<8
+nbconvert>=7,<8
+nbclient>=0.10,<1
+nbformat>=5,<6
+Pillow>=10
+opencv-python>=4.9,<5
+cmake>=3.22,<4
+dlib>=19.24,<21

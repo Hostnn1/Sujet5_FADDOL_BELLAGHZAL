@@ -1,6 +1,5 @@
 """Composants de présentation communs et illustrations locales."""
 import base64
-from app.illustration import illustration
 from io import BytesIO
 from pathlib import Path
 import numpy as np
@@ -8,7 +7,7 @@ from PIL import Image, ImageDraw
 import streamlit as st
 
 ASSETS=Path(__file__).resolve().parent/'assets'
-LOGO=(ASSETS/'logo.svg').read_text(encoding='utf-8')
+LOGO=(ASSETS/'logo.svg').read_text()
 ICONS={
     'scan':'M3 8V5Q3 3 5 3H8M16 3H19Q21 3 21 5V8M3 16V19Q3 21 5 21H8M16 21H19Q21 21 21 19V16M8 10V11M16 10V11M9 15Q12 18 15 15M12 9V13H11',
     'lock':'M6 10H18Q20 10 20 12V19Q20 21 18 21H6Q4 21 4 19V12Q4 10 6 10M8 10V7A4 4 0 0 1 16 7V10M12 14V17',
@@ -37,8 +36,8 @@ def html(content):
 
 
 def style():
-    art=base64.b64encode(illustration()).decode()
-    st.html('<style>'+(ASSETS/'style.css').read_text(encoding='utf-8').replace('ARTWORK',art)+'</style>')
+    art=base64.b64encode((ASSETS/'scan.png').read_bytes()).decode()
+    st.html('<style>'+(ASSETS/'style.css').read_text().replace('ARTWORK',art)+'</style>')
 
 
 def fmt(x,n=2):
@@ -91,7 +90,7 @@ def pipeline():
 
 def footer():
     html(f'''<div class="notice">{icon("info",18)}<span>Prototype académique de vérification faciale. Ce système ne contrôle ni l'authenticité du document ni la présence physique de l'utilisateur.</span></div>
-    <div class="spread footerline"><b>Walid Faddol · Imane Bellghzal · Encadrement par Pr. Houda Orchi</b><span>EMSI Casablanca · 5ᵉ année IA &amp; Data · Vision Artificielle · 2026–2027</span></div>''')
+    <div class="spread footerline"><b>Walid Faddol · EMSI Casablanca</b><span>5ᵉ année IA &amp; Data · Vision par Ordinateur &amp; Audio · 2026–2027</span></div>''')
 
 
 def picture(im,alt,css='preview'):

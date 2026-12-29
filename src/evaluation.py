@@ -1,7 +1,9 @@
 """Évaluation indépendante, aucune recherche de seuil."""
 from contextlib import closing
+import csv
 import json
 import sqlite3
+import sys
 import platform
 import numpy as np
 import pandas as pd
@@ -12,9 +14,18 @@ from sklearn.metrics.pairwise import paired_distances
 from . import vision as v
 from . import verification as vf
 
-OUT = v.ROOT/'data/reproduction/phase4'
+OUT = v.ROOT/'reports/phase4'
 SEED = 2026
 REPS = 10000
+
+
+def integrity():
+    cfg = vf.locked()
+    if (v.digest(v.CACHE)!=cfg['cache_sha256'] or v.digest(v.ROOT/'src/vision.py')!=cfg['extractor_sha256']
+        or any(v.digest(p)!=cfg['models_sha256'][p.name] for p in v.MODELS)):
+        raise RuntimeError('Source différente de la phase 3')
+    assert sys.prefix == str(v.ROOT/'.venv311')
+    return cfg
 
 
 def read_vector(db,key):
@@ -28,6 +39,41 @@ def read_vector(db,key):
     a = np.frombuffer(blob,'<f4')
     assert a.shape==(128,) and np.isfinite(a).all() and a.any()
     return s,a
+
+
+def prepare():
+    config = integrity()
+    # DevTrain ne fournit ici que les noms nécessaires au contrôle de séparation.
+    train,test = [pd.read_csv(v.RAW/f'people{d}.csv').set_index('name',verify_integrity=True).images
+                  for d in ('DevTrain','DevTest')]
+    assert not set(train.index).intersection(test.index)
+    def key(n,i):
+        assert n in test and 1<=int(i)<=test[n]
+        return f'{n}/{n}_{int(i):04d}.jpg'
+    rows = []
+    for label,stem in [(1,'match'),(0,'mismatch')]:
+        with (v.RAW/f'{stem}pairsDevTest.csv').open(newline='') as file:
+            data = csv.reader(file)
+            next(data)
+            for row in data:
+                a,i,b,j = (row[0],row[1],row[0],row[2]) if label else row
+                assert (a==b)==bool(label)
+                rows.append((len(rows)+1,key(a,i),key(b,j),label))
+    p = pd.DataFrame(rows,columns=['id','a','b','positive'])
+    assert len({tuple(sorted((a,b))) for _,a,b,_ in rows if a!=b})==len(rows)
+    keys = sorted(set(p.a)|set(p.b))
+    with closing(sqlite3.connect(v.CACHE.as_uri()+'?mode=ro',uri=True)) as db:
+        assert db.execute('PRAGMA integrity_check').fetchone()==('ok',)
+        cache = {k:read_vector(db,k) for k in keys}
+    for side in ('a','b'):
+        p['status_'+side]=p[side].map(lambda k:cache[k][0])
+    p['usable']=(p.status_a=='ok') & (p.status_b=='ok')
+    counts=p.groupby('positive').usable.agg(initial='size',usable='sum')
+    counts['excluded']=counts.initial-counts.usable
+    assert counts.initial.tolist()==[500,500] and p.usable.sum()==910
+    audit=dict(train_identities=len(train),test_identities=len(test),common_identities=0,
+               test_images=len(keys),cache_ok=sum(s=='ok' for s,_ in cache.values()))
+    return p,cache,config,counts,audit
 
 
 def predict(p,cache,cfg):
@@ -51,11 +97,6 @@ def predict(p,cache,cfg):
 
 
 def groups(df):
-    # Partition connectée calculée avant retrait des chemins nominatifs.
-    if 'bloc' in df:
-        labels = df.bloc.to_numpy(dtype=int)
-        assert np.array_equal(np.unique(labels), np.arange(labels.max()+1))
-        return int(labels.max()+1), labels
     # Les arêtes relient les identités. Deux paires reliées restent dans le même bloc.
     x,y = [df[c].str.split('/').str[0] for c in ('a','b')]
     ids = {k:i for i,k in enumerate(sorted(set(x)|set(y)))}
@@ -129,6 +170,20 @@ def comparison(cfg,result):
     return t
 
 
+def export(df,results,matrix,counts,comp):
+    integrity()
+    OUT.mkdir(exist_ok=True)
+    df.to_csv(OUT/'predictions.csv',index=False)
+    df[df.outcome.isin(['FP','FN'])].to_csv(OUT/'errors.csv',index=False)
+    df[~df.usable].to_csv(OUT/'exclusions.csv',index=False)
+    counts.to_csv(OUT/'effectifs.csv')
+    comp.to_csv(OUT/'comparaison.csv')
+    pd.DataFrame(matrix,index=['NO MATCH','MATCH'],columns=['NO MATCH','MATCH']).to_csv(
+        OUT/'confusion_matrix.csv',index_label='truth/prediction')
+    (OUT/'metrics.json').write_text(json.dumps(results,indent=2,allow_nan=False)+'\n')
+    integrity()
+
+
 def benchmark(df):
     """Temps en ms par paire complète, après 10 échauffements. Aucun ajout au cache."""
     from time import perf_counter_ns
@@ -155,11 +210,10 @@ def benchmark(df):
     raw=pd.DataFrame(records).set_index('id')
     tab=pd.DataFrame(dict(mean_ms=raw.mean(),median_ms=raw.median(),p95_ms=raw.quantile(.95)))
     tab.index.name='operation'
-    OUT.mkdir(parents=True, exist_ok=True)
     raw.to_csv(OUT/'benchmark_raw.csv')
     tab.to_csv(OUT/'benchmark_cpu.csv')
     (OUT/'benchmark_env.json').write_text(json.dumps(dict(platform=platform.platform(),arch=platform.machine(),
         python=platform.python_version(),seed=SEED,warmup=10,measurements=len(raw),unit='ms/pair',
         models='loaded',sqlite='read-only connection open',opencv_threads=v.cv2.getNumThreads()),indent=2))
-    vf.locked()
+    integrity()
     return tab

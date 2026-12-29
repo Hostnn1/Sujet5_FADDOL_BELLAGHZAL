@@ -7,7 +7,7 @@ from .evaluation import OUT,v
 
 INK,TEAL,RUST,GRAY='#17304a','#087d78','#c14828','#486176'
 DIR=OUT/'figures'
-DIR.mkdir(exist_ok=True, parents=True)
+DIR.mkdir(exist_ok=True)
 NOTES={
     1:'Deux portraits de la même personne, sous des éclairages différents.',
     501:'Identités distinctes. Le bas du second visage est partiellement masqué.',

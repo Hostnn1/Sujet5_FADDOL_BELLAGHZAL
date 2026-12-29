@@ -1,4 +1,0 @@
-partition,images,boites_presentes,absences,multiples,illisibles,embeddings,couverture_pct,detection_pct,moyenne_ms,paires,paires_completes
-DevTrain,3443,3427,16,135,0,3292,95.61429,99.53529,7.05898,2200,2013
-DevTest,1549,1547,2,71,0,1476,95.28728,99.87088,7.22898,1000,910
-Ensemble,4992,4974,18,206,0,4768,95.51282,99.63942,7.11173,3200,2923

@@ -1,52 +1,107 @@
-# FaceVerify – Vérification faciale automatique par Deep Learning
+# FaceVerify — Vérification d’identité par comparaison de visages
 
-**Étude, calibration et évaluation reproductible sur LFW Deep Funneled avec application locale Streamlit**
+**Walid Faddol** · EMSI Casablanca · 5ᵉ année IA & Data  
+Vision par Ordinateur & Audio · 2026–2027
 
-Walid Faddol et Imane Bellghzal · Encadrement par Pr. Houda Orchi  
-EMSI Casablanca · 5ᵉ année ingénieur IA & Data · Vision Artificielle · Sujet 5 · 2026-2027
+FaceVerify compare deux photos et détermine si elles représentent la même personne. Le projet utilise le jeu de données LFW Deep Funneled, composé de 13 233 portraits répartis entre 5 749 personnes. Les visages sont détectés avec le détecteur HOG de dlib, alignés à partir de cinq points, puis représentés par des vecteurs de 128 dimensions calculés par le réseau ResNet de dlib.
 
-## Lire les travaux
+Deux portraits sont considérés comme appartenant à la même personne lorsque la distance cosinus entre leurs vecteurs est inférieure ou égale à **0,09067**. Ce seuil a été choisi sur DevTrain et appliqué sans modification sur DevTest.
 
-Le [rapport officiel de 51 pages](01_Rapport/rapport.pdf) et le [notebook exécuté](02_Notebook/FaceVerify_Walid_Faddol_Imane_Bellghzal.ipynb) contiennent les résultats. Les sorties du notebook sont enregistrées. Leur consultation dans Jupyter ne nécessite ni téléchargement de LFW ni recalibration.
+## Structure du projet
 
-Comment savoir si deux portraits représentent la même personne quand un visage peut être absent ou ambigu ? FaceVerify isole un portrait unique sur chaque image, puis accepte la paire si sa distance cosinus est inférieure ou égale à **0.09066983476042456**. Sans deux représentations valides, la comparaison reste impossible.
+~~~text
+IdentityVerification/
+├── app/                 Application Streamlit et éléments de l’interface
+├── src/                 Traitement des visages, calibration, évaluation et graphiques
+├── scripts/             Extraction des données, calcul des vecteurs et benchmark
+├── notebooks/           Notebook d’analyse et d’expériences 01_LFW.ipynb
+├── models/              Modèles préentraînés dlib
+├── data/                Données LFW et vecteurs enregistrés
+├── reports/             Résultats et figures
+├── deliverables/        Rapport et présentation
+├── archive.zip          Archive initiale des données
+├── FaceVerify.command   Lanceur de l’application pour macOS
+└── requirements.txt     Dépendances Python
+~~~
 
-Le détecteur HOG de dlib, les cinq repères et le recadrage 150 × 150 alimentent un ResNet préentraîné sur CPU. L’apprentissage concerne le seuil sur DevTrain. Le calcul utilise Python 3.11, OpenCV, dlib, NumPy, pandas, SciPy, scikit-learn et SQLite. Matplotlib et Seaborn servent à l’analyse graphique.
+Dans `reports/`, les dossiers `phase2`, `phase3` et `phase4` correspondent respectivement à l’extraction des vecteurs, à la calibration du seuil et à l’évaluation finale.
 
-## Lire les performances sur LFW DevTest
+## Installation
 
-| Indicateur | Mesure | Population |
-|---|---:|---|
-| Couverture | 91,00 % | 910 décisions sur 1 000 demandes |
-| Exactitude conditionnelle | 98,9011 % | 900 décisions correctes sur 910 |
-| Réussite globale | 90,00 % | 900 bonnes réponses sur 1 000 |
-| Exactitude équilibrée | 98,8876 % | 442 positives et 468 négatives exploitables |
-| FAR / FRR | 0,6410 % / 1,5837 % | 3 fausses acceptations et 7 faux rejets |
-| ROC-AUC | 0,999057 | Scores des paires exploitables |
-| Temps moyen sans cache | 14,545 ms | Deux portraits sur le Mac de référence, modèles chargés |
+Le projet a été développé avec Python 3.11. Sur macOS ou Linux :
 
-## Parcourir et exécuter le projet
+~~~bash
+python3.11 -m venv .venv311
+source .venv311/bin/activate
+pip install -r requirements.txt
+~~~
 
-| Chemin | Contenu |
-|---|---|
-| `01_Rapport/` et `02_Notebook/` | Rapport et étude Jupyter |
-| `app/` et `.streamlit/` | Interface, ressources visuelles et configuration locale |
-| `src/` | Prétraitement, calibration, inférence, évaluation et figures |
-| `reports/` | Audit agrégé, [seuil gelé](reports/phase3/seuil_fixe.json), [mesures DevTest](reports/phase4/metrics.json) et graphiques |
-| `scripts/` et `tests/` | Préparation des ressources, reproduction et contrôles |
-| `05_Documentation/` | Installation, sources, conditions d’utilisation et procédure LFW |
-| `models/` | Deux poids dlib inclus dans la version complète, téléchargeables dans la version légère |
+Sur Windows (PowerShell) :
 
-Extraire l’archive, ouvrir un terminal à la racine et suivre [Installation.md](05_Documentation/Installation.md) pour créer et activer `.venv311`. Depuis cet environnement, exécuter les commandes suivantes selon le besoin.
+~~~powershell
+py -3.11 -m venv .venv311
+.\.venv311\Scripts\Activate.ps1
+pip install -r requirements.txt
+~~~
 
-```sh
-python -m pip install -r requirements.txt
-python scripts/preparer.py
-python -m notebook 02_Notebook/FaceVerify_Walid_Faddol_Imane_Bellghzal.ipynb
-```
+Les données sont à placer dans `data/raw/`. Pour les extraire depuis `archive.zip` :
 
-Dans un second terminal avec le même environnement, lancer `python -m streamlit run app/main.py --server.address=127.0.0.1 --server.port=8501` puis ouvrir [FaceVerify](http://127.0.0.1:8501). Les lanceurs `FaceVerify.command` et `FaceVerify.bat` offrent un accès direct.
+~~~bash
+python scripts/extract.py
+~~~
 
-Les photos personnelles sont traitées en mémoire. Les six exemples nécessitent [LFW Deep Funneled](05_Documentation/Dataset.md) et la commande `python scripts/preparer.py --lfw archive.zip`. Les modèles proviennent du [dépôt de Davis King](https://github.com/davisking/dlib-models). Le corpus et les vecteurs biométriques individuels ne sont pas distribués sous forme de fichiers.
+Le dossier `models/` doit contenir les deux fichiers du [dépôt dlib-models](https://github.com/davisking/dlib-models), une fois décompressés :
 
-Les portraits LFW sont préalignés. Les exclusions peuvent favoriser les cas faciles. L’évaluation ne mesure ni les performances sur de véritables couples carte–selfie, ni la vivacité, ni l’authenticité du document. Une distance n’est pas une probabilité individuelle.
+- `shape_predictor_5_face_landmarks.dat`
+- `dlib_face_recognition_resnet_model_v1.dat`
+
+## Lancement
+
+Depuis la racine du projet, avec l’environnement virtuel activé :
+
+~~~bash
+streamlit run app/main.py
+~~~
+
+Ouvrir ensuite [http://127.0.0.1:8501](http://127.0.0.1:8501). Sur macOS, il est aussi possible de lancer `./FaceVerify.command`.
+
+L’application comporte quatre pages : l’accueil, la comparaison de deux photos, les performances sur DevTest et la méthodologie. Les photos importées doivent être au format JPEG ou PNG.
+
+Pour consulter le notebook :
+
+~~~bash
+python -m notebook notebooks/01_LFW.ipynb
+~~~
+
+## Extraction des vecteurs
+
+Les vecteurs déjà calculés sont enregistrés dans `data/cache/lfw.sqlite`. Les commandes suivantes permettent de calculer les vecteurs manquants puis de produire le bilan :
+
+~~~bash
+python scripts/phase2.py --pilot
+python scripts/phase2.py
+python scripts/synthese.py
+~~~
+
+Le script de benchmark `scripts/benchmark4.py` relance les mesures de temps et remplace les mesures enregistrées.
+
+## Résultats
+
+L’extraction a fourni un vecteur pour 4 768 images sur 4 992 (95,51 %). Les autres images ne contenaient aucun visage détecté ou en contenaient plusieurs.
+
+| Indicateur | DevTrain | DevTest |
+|---|---:|---:|
+| Paires exploitables | 2 013 / 2 200 | 910 / 1 000 |
+| Accuracy | 99,21 % | 98,90 % |
+| Balanced Accuracy | 99,21 % | 98,89 % |
+| Précision | 99,30 % | 99,32 % |
+| Rappel | 99,11 % | 98,42 % |
+| FAR | 0,70 % | 0,64 % |
+| FRR | 0,89 % | 1,58 % |
+| ROC-AUC | 0,999649 | 0,999057 |
+
+Sur les 1 000 paires de DevTest, 900 décisions sont correctes, 10 sont erronées (3 fausses acceptations et 7 faux rejets) et 90 paires n’ont pas pu être comparées. Une comparaison prend en moyenne 14,545 ms sans cache et 0,103 ms avec les vecteurs enregistrés, sur le Mac ARM64 utilisé pour les mesures.
+
+## Limites
+
+Les images LFW sont des portraits déjà alignés, et non des photos de cartes d’identité ou des selfies. Ce prototype ne vérifie ni l’authenticité d’un document ni la présence physique de l’utilisateur. Les portraits, les vecteurs et les figures contenant des visages sont à conserver en local.
