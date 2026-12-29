@@ -1,7 +1,7 @@
 # FaceVerify — Vérification d’identité par comparaison de visages
 
 **Walid Faddol** · EMSI Casablanca · 5ᵉ année IA & Data  
-Vision par Ordinateur & Audio · 2026–2027
+Vision Artificielle · 2026–2027
 
 FaceVerify compare deux photos et détermine si elles représentent la même personne. Le projet utilise le jeu de données LFW Deep Funneled, composé de 13 233 portraits répartis entre 5 749 personnes. Les visages sont détectés avec le détecteur HOG de dlib, alignés à partir de cinq points, puis représentés par des vecteurs de 128 dimensions calculés par le réseau ResNet de dlib.
 
