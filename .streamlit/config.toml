@@ -1,0 +1,29 @@
+[server]
+address = "127.0.0.1"
+port = 8501
+headless = true
+maxUploadSize = 8
+disconnectedSessionTTL = 15
+enableXsrfProtection = true
+enableCORS = true
+fileWatcherType = "none"
+
+[browser]
+serverAddress = "127.0.0.1"
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+showErrorDetails = "none"
+
+[theme]
+base = "light"
+primaryColor = "#2563EB"
+backgroundColor = "#F8FAFC"
+secondaryBackgroundColor = "#EFF4FB"
+textColor = "#0F172A"
+font = "sans-serif"
+
+[global]
+minCachedMessageSize = 1000000000
+maxCachedMessageAge = 0

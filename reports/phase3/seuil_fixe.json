@@ -1,0 +1,68 @@
+{
+  "protocol": "LFW Deep Funneled / View 1 / DevTrain",
+  "stage": "calibration",
+  "method": "cosine",
+  "threshold": 0.09066983476042456,
+  "decision": "same_identity iff distance <= threshold",
+  "selection": "max balanced_accuracy; min FAR; min threshold within method; euclidean first if methods still tied",
+  "candidates": "midpoints between consecutive unique distances plus reject-all and accept-all",
+  "positive_label": 1,
+  "initial_pairs": 2200,
+  "used_pairs": 2013,
+  "excluded_pairs": 187,
+  "positive_pairs": 1007,
+  "negative_pairs": 1006,
+  "calibration_metrics": {
+    "tp": 998,
+    "tn": 999,
+    "fp": 7,
+    "fn": 9,
+    "accuracy": 0.9920516641828118,
+    "balanced_accuracy": 0.9920521557842616,
+    "precision": 0.9930348258706467,
+    "recall": 0.9910625620655412,
+    "f1": 0.9920477137176938,
+    "far": 0.006958250497017893,
+    "frr": 0.00893743793445879,
+    "tpr": 0.9910625620655412,
+    "fpr": 0.006958250497017893,
+    "auc": 0.99964858317819
+  },
+  "preprocessing": {
+    "read": "OpenCV BGR to RGB",
+    "detector": "dlib frontal HOG",
+    "upsample": [
+      0,
+      1
+    ],
+    "retry": "only if zero detections",
+    "required_faces": 1,
+    "landmarks": 5,
+    "alignment": "dlib.get_face_chip",
+    "size": [
+      150,
+      150
+    ],
+    "padding": 0.25,
+    "jitters": 0,
+    "device": "CPU",
+    "embedding_dim": 128,
+    "storage": "float32",
+    "calculation": "float64",
+    "normalization": "cosine uses both L2 norms; euclidean uses raw vectors"
+  },
+  "models_sha256": {
+    "shape_predictor_5_face_landmarks.dat": "c4b1e9804792707d3a405c2c16a80a20269e6675021f64a41d30fffafbc41888",
+    "dlib_face_recognition_resnet_model_v1.dat": "55533b28a95800a551ba546ba62fe69625c7e95a7061c338adffead08719da30"
+  },
+  "extractor_sha256": "fe01462085cbfb41988c050db5313302bf75459ce1361fed9efb7cf6b0b94c66",
+  "cache_sha256": "d5c86e9774d8cfc64f2764122742d7ce87a12e77167dc722ff9f89ba429a03b1",
+  "versions": {
+    "python": "3.11.18",
+    "dlib": "20.0.1",
+    "opencv": "4.14.0",
+    "numpy": "2.4.6",
+    "sklearn": "1.9.1"
+  },
+  "locked_for_phase4": true
+}
